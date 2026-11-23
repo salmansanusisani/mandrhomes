@@ -200,7 +200,7 @@ export default async function HomePage() {
         <div className="container-page grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Leaf, title: "Sourced with intent", copy: "A tight edit of pieces chosen for form, texture and daily life." },
-            { icon: Truck, title: "Delivery across Nigeria", copy: `From ${formatMoney(settings.abujaShippingFee, currency)} in Abuja · free over ${formatMoney(settings.freeShippingThreshold, currency)}.` },
+            { icon: Truck, title: "Delivery across Nigeria", copy: `From ${formatMoney(settings.abujaShippingFee, currency)} in Abuja & Kano · free over ${formatMoney(settings.freeShippingThreshold, currency)}.` },
             { icon: ShieldCheck, title: "Secure payments", copy: "Card, transfer and USSD via Paystack." },
             { icon: Sparkles, title: "Real styling help", copy: "Tell us the room. We will help you pull it together." },
           ].map((item) => (

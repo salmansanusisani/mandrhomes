@@ -9,6 +9,7 @@ type PaystackEvent = {
   data?: {
     reference?: string;
     amount?: number;
+    currency?: string;
     status?: string;
     gateway_response?: string;
   };
@@ -32,7 +33,10 @@ export async function POST(request: NextRequest) {
   const reference = event.data?.reference;
   try {
     if (event.event === "charge.success" && reference) {
-      await markOrderPaid(reference, { amountMinor: event.data?.amount ?? null });
+      await markOrderPaid(reference, {
+        amountMinor: event.data?.amount ?? null,
+        currency: event.data?.currency ?? null,
+      });
     } else if ((event.event === "charge.failed" || event.event === "transfer.failed") && reference) {
       await markOrderPaymentFailed(reference, event.data?.gateway_response);
     }

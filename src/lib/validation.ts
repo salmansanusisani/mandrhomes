@@ -10,6 +10,21 @@ const email = z
 
 const password = z.string().min(8, "Password must be at least 8 characters").max(100);
 
+const socialUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((value) => value === "" || /^https?:\/\/[^\s]+$/.test(value), "Enter a full http(s) URL");
+
+const imagePath = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine(
+    (value) => value === "" || (value.startsWith("/") && !value.startsWith("//")) || /^https?:\/\//.test(value),
+    "Enter a full http(s) URL or a site path",
+  );
+
 export const registerSchema = z.object({
   name: z.string().trim().min(2, "Enter your full name").max(100),
   email,
@@ -125,7 +140,7 @@ export const categorySchema = z.object({
   name: z.string().trim().min(2, "Enter a category name").max(100),
   slug: z.string().trim().max(120).optional().or(z.literal("")),
   description: z.string().trim().max(500).optional().or(z.literal("")),
-  image: z.string().trim().max(1000).optional().or(z.literal("")),
+  image: imagePath,
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
 });
 
@@ -141,10 +156,10 @@ export const settingsSchema = z.object({
   supportPhone: z.string().trim().max(40),
   address: z.string().trim().max(300),
   address2: z.string().trim().max(300),
-  instagram: z.string().trim().max(300).optional().or(z.literal("")),
-  tiktok: z.string().trim().max(300).optional().or(z.literal("")),
-  x: z.string().trim().max(300).optional().or(z.literal("")),
-  facebook: z.string().trim().max(300).optional().or(z.literal("")),
+  instagram: socialUrl,
+  tiktok: socialUrl,
+  x: socialUrl,
+  facebook: socialUrl,
   lowStockThreshold: z.coerce.number().int().min(0).max(10000),
   abandonedCartHours: z.coerce.number().int().min(1).max(720),
   abandonedCartMaxReminders: z.coerce.number().int().min(1).max(10),

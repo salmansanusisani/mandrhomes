@@ -32,7 +32,7 @@ export const defaultSettings: StoreSettings = {
   freeShippingThreshold: 25000000,
   taxRate: 0,
   supportEmail: "contact@mandrhomes.com",
-  supportPhone: "+234 803 000 0000",
+  supportPhone: "08135888808",
   address: "Shop A206, Stick and Stones (Carter) Plaza, Ademola Adetokubo Crescent, Wuse 2, Abuja",
   address2: "Shop 3, No 7 Bompai Road, Opposite Pilgrim Board by FCMB, Nassarawa, Kano State",
   instagram: "",

@@ -11,6 +11,8 @@ import {
   registerAction,
   requestPasswordResetAction,
   resetPasswordAction,
+  resendTwoFactorAction,
+  verifyTwoFactorAction,
 } from "@/app/actions/auth";
 import type { ActionState } from "@/lib/types";
 
@@ -30,12 +32,14 @@ function PasswordInput({
   autoComplete,
   error,
   id,
+  minLength = 8,
 }: {
   name: string;
   placeholder: string;
   autoComplete: string;
   error?: string;
   id: string;
+  minLength?: number;
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -50,7 +54,7 @@ function PasswordInput({
           autoComplete={autoComplete}
           className="input pr-11"
           required
-          minLength={8}
+          minLength={minLength}
         />
         <button
           type="button"
@@ -121,7 +125,7 @@ export function LoginForm({ next = "/account", googleEnabled = false }: { next?:
         />
         {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email}</p>}
       </div>
-      <PasswordInput id="login-password" name="password" placeholder="Your password" autoComplete="current-password" error={errors.password} />
+      <PasswordInput id="login-password" name="password" placeholder="Your password" autoComplete="current-password" error={errors.password} minLength={1} />
       <div className="flex items-center justify-between text-xs">
         <span className="text-muted">Secure sign-in</span>
         <Link href="/forgot-password" className="font-semibold text-brand hover:underline">Forgot password?</Link>
@@ -222,6 +226,50 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <p className="text-center text-xs text-muted">
         <Link href="/login" className="font-semibold text-brand hover:underline">Back to sign in</Link>
       </p>
+    </form>
+  );
+}
+
+
+export function TwoFactorForm({ next }: { next: string }) {
+  const [state, action] = useActionState(verifyTwoFactorAction, null);
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="next" value={next} />
+      <Feedback state={state} />
+      <div>
+        <label htmlFor="two-factor-code" className="label">Verification code</label>
+        <input
+          id="two-factor-code"
+          name="code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          placeholder="000000"
+          className="input text-center text-2xl font-semibold tracking-[0.35em]"
+          required
+        />
+        <p className="mt-1 text-[11px] text-muted">Enter the 6-digit code sent to your email.</p>
+      </div>
+      <SubmitButton label="Verify and sign in" pendingLabel="Verifying…" />
+    </form>
+  );
+}
+
+export function ResendTwoFactorForm() {
+  const [state, action] = useActionState(resendTwoFactorAction, null);
+
+  return (
+    <form action={action} className="mt-5 text-center">
+      <button type="submit" className="text-xs font-semibold text-brand hover:underline">
+        Send a new code
+      </button>
+      {state?.message && (
+        <p className={`mt-2 text-[11px] ${state.ok ? "text-emerald-700" : "text-rose-600"}`}>{state.message}</p>
+      )}
     </form>
   );
 }

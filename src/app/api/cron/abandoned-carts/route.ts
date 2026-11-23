@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { sendAbandonedCartReminders } from "@/lib/abandoned";
 
@@ -10,7 +11,9 @@ async function handle(request: NextRequest) {
   }
 
   const authorization = request.headers.get("authorization") ?? "";
-  if (authorization !== `Bearer ${secret}`) {
+  const expected = Buffer.from(`Bearer ${secret}`);
+  const provided = Buffer.from(authorization);
+  if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 

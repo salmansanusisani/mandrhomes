@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { changePasswordAction, saveAddressAction, updateProfileAction } from "@/app/actions/account";
+import { changePasswordAction, saveAddressAction, updateProfileAction, updateTwoFactorAction } from "@/app/actions/account";
 import type { ActionState } from "@/lib/types";
 
 function Feedback({ state }: { state: ActionState }) {
@@ -138,6 +138,33 @@ export function AddressForm({ address }: { address?: AddressDefaults }) {
         Use as my default delivery address
       </label>
       <Submit label={address?.id ? "Save address" : "Add address"} />
+    </form>
+  );
+}
+
+
+export function TwoFactorSettingsForm({ enabled }: { enabled: boolean }) {
+  const [state, action] = useActionState(updateTwoFactorAction, null);
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />
+      <Feedback state={state} />
+      <div>
+        <label htmlFor="two-factor-password" className="label">Confirm your password</label>
+        <input
+          id="two-factor-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          className="input"
+          required
+        />
+        {state?.errors?.password && <p className="mt-1 text-xs text-rose-600">{state.errors.password}</p>}
+      </div>
+      <button type="submit" className={enabled ? "btn-outline" : "btn-primary"}>
+        {enabled ? "Disable two-factor authentication" : "Enable two-factor authentication"}
+      </button>
     </form>
   );
 }

@@ -513,6 +513,8 @@ async function main() {
   const adminEmail = process.env.ADMIN_EMAIL ?? "admin@shopwave.test";
   const adminPassword = process.env.ADMIN_PASSWORD ?? "Admin123!";
   const adminName = process.env.ADMIN_NAME ?? "M&R Homes Admin";
+  const admin2Email = process.env.ADMIN_2_EMAIL ?? "salahasanusi@gmail.com";
+  const admin2Name = process.env.ADMIN_2_NAME ?? "Salaha Sanusi";
 
   const [adminHash, customerHash] = await Promise.all([
     bcrypt.hash(adminPassword, 12),
@@ -521,8 +523,14 @@ async function main() {
 
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
-    update: { role: "ADMIN", name: adminName },
+    update: { role: "ADMIN", name: adminName, passwordHash: adminHash },
     create: { email: adminEmail, passwordHash: adminHash, name: adminName, role: "ADMIN" },
+  });
+
+  await prisma.user.upsert({
+    where: { email: admin2Email },
+    update: { role: "ADMIN", name: admin2Name, passwordHash: adminHash },
+    create: { email: admin2Email, passwordHash: adminHash, name: admin2Name, role: "ADMIN" },
   });
 
   const amina = await prisma.user.upsert({
@@ -754,7 +762,7 @@ async function main() {
     freeShippingThreshold: n(250000),
     taxRate: 0,
     supportEmail: process.env.SUPPORT_EMAIL ?? "contact@mandrhomes.com",
-    supportPhone: "+234 803 000 0000",
+    supportPhone: "08135888808",
     address: "Shop A206, Stick and Stones (Carter) Plaza, Ademola Adetokubo Crescent, Wuse 2, Abuja",
     address2: "Shop 3, No 7 Bompai Road, Opposite Pilgrim Board by FCMB, Nassarawa, Kano State",
     instagram: "https://instagram.com/mandrhomes",

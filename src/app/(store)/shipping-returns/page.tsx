@@ -30,7 +30,7 @@ export default async function ShippingReturnsPage() {
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="card p-4 text-sm">
-              <p className="font-semibold">Lagos &amp; Abuja</p>
+              <p className="font-semibold">Abuja &amp; Kano</p>
               <p className="mt-1 text-xs text-muted">1–2 working days</p>
             </div>
             <div className="card p-4 text-sm">
@@ -39,7 +39,7 @@ export default async function ShippingReturnsPage() {
             </div>
           </div>
           <p className="text-sm leading-relaxed text-muted">
-            Delivery is {formatMoney(settings.abujaShippingFee, settings.currency)} within Abuja and{" "}
+            Delivery is {formatMoney(settings.abujaShippingFee, settings.currency)} within Abuja and Kano, and{" "}
             {formatMoney(settings.shippingFlat, settings.currency)} elsewhere in Nigeria. Orders over{" "}
             {formatMoney(settings.freeShippingThreshold, settings.currency)} are delivered free.
           </p>

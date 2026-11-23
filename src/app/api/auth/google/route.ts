@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeNextPath } from "@/lib/auth";
+import { absoluteUrl } from "@/lib/utils";
 import {
   GOOGLE_NEXT_COOKIE,
   GOOGLE_STATE_COOKIE,
@@ -10,9 +11,9 @@ import {
 } from "@/lib/google";
 
 export async function GET(request: NextRequest) {
-  const config = googleConfig(request.url);
+  const config = googleConfig();
   if (!config.configured) {
-    return NextResponse.redirect(new URL("/login?error=google_unavailable", request.url));
+    return NextResponse.redirect(absoluteUrl("/login?error=google_unavailable"));
   }
 
   const url = new URL(request.url);

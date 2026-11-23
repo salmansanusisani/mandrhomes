@@ -146,7 +146,7 @@ export function CheckoutExperience({
               </select>
               {errors.state && <p className="mt-1 text-xs text-rose-600">{errors.state}</p>}
               <p className="mt-1 text-[11px] text-muted">
-                Delivery is {formatMoney(abujaShippingFee, currency)} in Abuja and {formatMoney(shippingFlat, currency)} elsewhere in Nigeria.
+                Delivery is {formatMoney(abujaShippingFee, currency)} in Abuja and Kano, and {formatMoney(shippingFlat, currency)} elsewhere in Nigeria.
               </p>
             </div>
             <Field label="Postal code (optional)" name="postalCode" defaultValue={defaults.postalCode} error={errors.postalCode} autoComplete="postal-code" />

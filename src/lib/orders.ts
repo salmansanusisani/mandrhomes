@@ -5,7 +5,7 @@ import { OrderStatus } from "@prisma/client";
 import { prisma } from "./db";
 import { getSettings } from "./settings";
 import { summarizeCart, type CartWithItems } from "./cart";
-import { sendOrderConfirmationEmail, sendOrderStatusEmail } from "./email";
+import { sendAdminOrderEmail, sendOrderConfirmationEmail, sendOrderStatusEmail } from "./email";
 
 
 function newOrderNumber() {
@@ -119,7 +119,7 @@ export async function createOrderFromCart(options: {
 
 export async function markOrderPaid(
   reference: string,
-  options: { amountMinor?: number | null; actor?: OrderActor | null } = {},
+  options: { amountMinor?: number | null; currency?: string | null; actor?: OrderActor | null } = {},
 ) {
   const order = await prisma.order.findUnique({
     where: { paymentReference: reference },
@@ -135,7 +135,10 @@ export async function markOrderPaid(
     return { ok: true, order, alreadyPaid: true };
   }
 
-  if (options.amountMinor != null && options.amountMinor < order.total) {
+  if (
+    options.amountMinor != null &&
+    (!Number.isFinite(options.amountMinor) || options.amountMinor !== order.total)
+  ) {
     await prisma.orderEvent.create({
       data: {
         orderId: order.id,
@@ -144,6 +147,17 @@ export async function markOrderPaid(
       },
     });
     return { ok: false, reason: "amount_mismatch" as const, order };
+  }
+
+  if (options.currency && order.currency && options.currency !== order.currency) {
+    await prisma.orderEvent.create({
+      data: {
+        orderId: order.id,
+        message: `Payment currency mismatch: received ${options.currency}, expected ${order.currency}`,
+        ...actorFields(options.actor),
+      },
+    });
+    return { ok: false, reason: "currency_mismatch" as const, order };
   }
 
   const paid = await prisma.$transaction(async (tx) => {
@@ -178,6 +192,10 @@ export async function markOrderPaid(
 
   await sendOrderConfirmationEmail(paid).catch((error) => {
     console.error("[email] order confirmation failed", error);
+  });
+
+  await sendAdminOrderEmail(paid).catch((error) => {
+    console.error("[email] admin order notification failed", error);
   });
 
   return { ok: true, order: paid };

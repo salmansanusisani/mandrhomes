@@ -11,6 +11,8 @@ import {
   googleConfig,
 } from "@/lib/google";
 import { SESSION_COOKIE, SESSION_MAX_AGE, signSessionToken } from "@/lib/session-token";
+import { TWO_FACTOR_COOKIE, TWO_FACTOR_MAX_AGE, issueTwoFactorChallenge } from "@/lib/two-factor";
+import { absoluteUrl } from "@/lib/utils";
 
 type GoogleProfile = {
   email?: unknown;
@@ -34,16 +36,16 @@ export async function GET(request: NextRequest) {
   const next = safeNextPath(store.get(GOOGLE_NEXT_COOKIE)?.value, "/account");
 
   if (oauthError) {
-    return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_cancelled", request.url)));
+    return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_cancelled")));
   }
 
   if (!code || !state || !expectedState || state !== expectedState) {
-    return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_failed", request.url)));
+    return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_failed")));
   }
 
-  const config = googleConfig(request.url);
+  const config = googleConfig();
   if (!config.configured) {
-    return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_unavailable", request.url)));
+    return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_unavailable")));
   }
 
   try {
@@ -62,12 +64,12 @@ export async function GET(request: NextRequest) {
 
     if (!tokenResponse.ok) {
       console.error("[google] token exchange failed", await tokenResponse.text());
-      return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_failed", request.url)));
+      return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_failed")));
     }
 
     const tokens = (await tokenResponse.json()) as { access_token?: string };
     if (!tokens.access_token) {
-      return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_failed", request.url)));
+      return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_failed")));
     }
 
     const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
@@ -76,13 +78,13 @@ export async function GET(request: NextRequest) {
     });
 
     if (!profileResponse.ok) {
-      return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_failed", request.url)));
+      return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_failed")));
     }
 
     const profile = (await profileResponse.json()) as GoogleProfile;
     const emailVerified = profile.email_verified === true || profile.email_verified === "true";
     if (typeof profile.email !== "string" || !emailVerified) {
-      return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_email", request.url)));
+      return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_email")));
     }
 
     const email = profile.email.trim().toLowerCase();
@@ -116,12 +118,32 @@ export async function GET(request: NextRequest) {
     revalidatePath("/", "layout");
     const fallback = user.role === "ADMIN" ? "/admin" : "/account";
     const destination = next === "/account" ? fallback : next;
-    const response = clearOAuthCookies(NextResponse.redirect(new URL(destination, request.url)));
+
+    if (user.twoFactorEnabled) {
+      const pendingToken = await issueTwoFactorChallenge({ id: user.id, email: user.email, name: user.name });
+      if (!pendingToken) {
+        return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_failed")));
+      }
+      const response = clearOAuthCookies(
+        NextResponse.redirect(absoluteUrl(`/login/2fa?next=${encodeURIComponent(destination)}`)),
+      );
+      response.cookies.set(TWO_FACTOR_COOKIE, pendingToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: TWO_FACTOR_MAX_AGE,
+      });
+      return response;
+    }
+
+    const response = clearOAuthCookies(NextResponse.redirect(absoluteUrl(destination)));
     const sessionToken = await signSessionToken({
       sub: user.id,
       email: user.email,
       name: user.name,
       role: user.role,
+      sessionVersion: user.sessionVersion,
     });
     response.cookies.set(SESSION_COOKIE, sessionToken, {
       httpOnly: true,
@@ -133,6 +155,6 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     console.error("[google] callback failed", error);
-    return clearOAuthCookies(NextResponse.redirect(new URL("/login?error=google_failed", request.url)));
+    return clearOAuthCookies(NextResponse.redirect(absoluteUrl("/login?error=google_failed")));
   }
 }

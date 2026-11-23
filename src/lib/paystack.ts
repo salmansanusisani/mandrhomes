@@ -9,7 +9,8 @@ function secretKey() {
 }
 
 export function paymentsAreMock() {
-  return process.env.PAYSTACK_MOCK === "true" || !secretKey();
+  if (process.env.PAYSTACK_MOCK !== "true") return false;
+  return process.env.NODE_ENV !== "production";
 }
 
 export type InitializePaymentInput = {
@@ -98,11 +99,23 @@ export async function verifyPayment(reference: string): Promise<VerifyPaymentRes
     return { success: false, amountMinor: null, currency: null, reference, mock: false };
   }
 
+  const amountMinor = Number(json.data.amount);
+  const currency = typeof json.data.currency === "string" ? json.data.currency : null;
+  const returnedReference = typeof json.data.reference === "string" ? json.data.reference : reference;
+
+  if (json.data.status === "success" && (!Number.isFinite(amountMinor) || amountMinor < 0 || !currency)) {
+    return { success: false, amountMinor: null, currency: null, reference, mock: false };
+  }
+
+  if (returnedReference !== reference) {
+    return { success: false, amountMinor: null, currency: null, reference, mock: false };
+  }
+
   return {
     success: json.data.status === "success",
-    amountMinor: Number(json.data.amount),
-    currency: json.data.currency ?? null,
-    reference: json.data.reference ?? reference,
+    amountMinor,
+    currency,
+    reference: returnedReference,
     mock: false,
     metadata: json.data.metadata ?? null,
   };

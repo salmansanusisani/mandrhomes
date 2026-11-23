@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { getSession, hashPassword, verifyPassword } from "@/lib/auth";
+import { getSession, getClientIp, hashPassword, setSessionCookie, verifyPassword } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import {
   addressSchema,
   changePasswordSchema,
@@ -31,6 +32,10 @@ export async function changePasswordAction(_previous: ActionState, formData: For
   const session = await getSession();
   if (!session) return { ok: false, message: "Please sign in." };
 
+  const ip = await getClientIp();
+  const limit = rateLimit(`change-password:${ip}`, 10, 15 * 60_000);
+  if (!limit.success) return { ok: false, message: "Too many password changes. Please try again later." };
+
   const parsed = changePasswordSchema.safeParse({
     currentPassword: formData.get("currentPassword"),
     newPassword: formData.get("newPassword"),
@@ -43,12 +48,60 @@ export async function changePasswordAction(_previous: ActionState, formData: For
     return { ok: false, message: "Your current password is incorrect.", errors: { currentPassword: "Incorrect password" } };
   }
 
-  await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id: session.id },
-    data: { passwordHash: await hashPassword(parsed.data.newPassword) },
+    data: {
+      passwordHash: await hashPassword(parsed.data.newPassword),
+      sessionVersion: { increment: 1 },
+      twoFactorCodeHash: null,
+      twoFactorCodeExpiresAt: null,
+      twoFactorCodeAttempts: 0,
+    },
+  });
+
+  await setSessionCookie({
+    id: updated.id,
+    email: updated.email,
+    name: updated.name,
+    role: updated.role,
+    sessionVersion: updated.sessionVersion,
   });
 
   return { ok: true, message: "Password changed successfully." };
+}
+
+export async function updateTwoFactorAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Please sign in." };
+
+  const enable = formData.get("enabled") === "true";
+  const password = String(formData.get("password") ?? "");
+  const user = await prisma.user.findUnique({
+    where: { id: session.id },
+    select: { passwordHash: true, twoFactorEnabled: true },
+  });
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    return { ok: false, message: "Your password is incorrect.", errors: { password: "Incorrect password" } };
+  }
+
+  await prisma.user.update({
+    where: { id: session.id },
+    data: {
+      twoFactorEnabled: enable,
+      twoFactorCodeHash: null,
+      twoFactorCodeExpiresAt: null,
+      twoFactorCodeAttempts: 0,
+      twoFactorCodeSentAt: null,
+    },
+  });
+
+  revalidatePath("/account", "layout");
+  return {
+    ok: true,
+    message: enable
+      ? "Two-factor authentication enabled. You will need an email code at your next sign-in."
+      : "Two-factor authentication disabled.",
+  };
 }
 
 export async function saveAddressAction(_previous: ActionState, formData: FormData): Promise<ActionState> {

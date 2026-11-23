@@ -3,8 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Clock, Package, Truck } from "lucide-react";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { ORDER_ACCESS_COOKIE, verifyOrderAccessToken } from "@/lib/order-access";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -17,18 +19,26 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
   const number = typeof params.order === "string" ? params.order : "";
   if (!number) notFound();
 
-  const [order, session] = await Promise.all([
+  const [order, session, store] = await Promise.all([
     prisma.order.findUnique({
       where: { number },
       include: { items: true, events: { orderBy: { createdAt: "asc" } } },
     }),
     getSession(),
+    cookies(),
   ]);
   if (!order) notFound();
 
   const paid = order.paymentStatus === "SUCCESS";
   const address = order.shippingAddress as Record<string, string | undefined>;
-  const canViewOrder = session && (session.id === order.userId || session.role === "ADMIN");
+  const canViewOrder = Boolean(session && (session.id === order.userId || session.role === "ADMIN"));
+  let tokenAccess = false;
+  if (!canViewOrder) {
+    const access = store.get(ORDER_ACCESS_COOKIE)?.value;
+    const payload = access ? await verifyOrderAccessToken(access) : null;
+    tokenAccess = payload?.orderId === order.id;
+  }
+  if (!canViewOrder && !tokenAccess) notFound();
 
   return (
     <div className="container-page py-10 lg:py-16">

@@ -93,6 +93,10 @@ export function getInitialsFromEmail(email: string) {
   return initials(email.split("@")[0].replace(/[._-]+/g, " "));
 }
 
+export function isSafeImageUrl(value: string) {
+  return (value.startsWith("/") && !value.startsWith("//")) || /^https?:\/\//i.test(value);
+}
+
 export function parseLines(value: string | undefined | null) {
   return (value ?? "")
     .split(/\r?\n/)

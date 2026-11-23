@@ -63,23 +63,25 @@ The seed creates 33 home, plant and furniture products across 8 categories, plus
 | `NEXT_PUBLIC_APP_URL` | Yes | Canonical public URL, used for links, emails, sitemap and Paystack callback. |
 | `AUTH_SECRET` | Yes | Long random string used to sign session JWTs. |
 | `CRON_SECRET` | Yes | Bearer token for the abandoned-cart cron endpoint. |
-| `PAYSTACK_SECRET_KEY` | Production | Paystack secret key. Leave empty for mock payments. |
+| `PAYSTACK_SECRET_KEY` | Production | Paystack secret key. Required in production; empty only allows mock payments in development. |
 | `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | Production | Paystack public key. |
-| `PAYSTACK_MOCK` | No | Set `true` to force mock payments even when keys exist. |
+| `PAYSTACK_MOCK` | No | Set `true` to allow mock payments in non-production environments. Ignored in production. |
 | `SMTP_HOST` | No | SMTP host. When empty, emails are logged and printed to the server console. |
 | `SMTP_PORT` | No | SMTP port, defaults to `587`. |
 | `SMTP_USER` / `SMTP_PASS` | No | SMTP credentials. |
 | `SMTP_SECURE` | No | `true` for implicit TLS, usually port 465. |
-| `MAIL_FROM` | No | From header for transactional email. |
+| `MAIL_FROM` | No | From header for transactional email, e.g. `M&R Homes <contact@mandrhomes.com>`. |
 | `SUPPORT_EMAIL` | No | Reply-to/support address used in email templates. |
+| `ADMIN_NOTIFICATION_EMAIL` | No | Recipient for new paid-order alerts. Can be a Gmail address. |
 | `GOOGLE_CLIENT_ID` | No | Google OAuth client ID for Google sign-in. |
 | `GOOGLE_CLIENT_SECRET` | No | Google OAuth client secret. |
-| `GOOGLE_REDIRECT_URI` | No | Override the callback URL. Defaults to `<origin>/api/auth/google/callback`. |
+| `GOOGLE_REDIRECT_URI` | No | Override the callback URL. Defaults to `<NEXT_PUBLIC_APP_URL>/api/auth/google/callback`. |
 | `UPLOAD_DIR` | No | Persistent directory for uploaded product images. Defaults to `./storage/uploads`. |
+| `ADMIN_2_EMAIL` / `ADMIN_2_NAME` | No | Optional second seeded admin account. |
 
 ## Payments
 
-Mock mode is active when `PAYSTACK_SECRET_KEY` is empty or `PAYSTACK_MOCK=true`. Checkout redirects to a local mock payment page where the payment can be completed or failed. Real mode initializes a Paystack transaction and verifies it on callback.
+Mock mode is active only when `PAYSTACK_MOCK=true` and `NODE_ENV` is not `production`. Production checkout fails closed without a real `PAYSTACK_SECRET_KEY`; it never falls back to mock payments. In development, checkout redirects to a local mock payment page where the payment can be completed or failed. Real mode initializes a Paystack transaction and verifies it on callback.
 
 Configure the Paystack webhook URL as:
 
@@ -96,9 +98,9 @@ Create an OAuth 2.0 Client ID (Web application) in the Google Cloud Console and 
 - `https://mandrhomes.com/api/auth/google/callback`
 - `http://localhost:3000/api/auth/google/callback` (local development)
 
-Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The callback URL defaults to the current request origin; set
-`GOOGLE_REDIRECT_URI` only when your proxy or custom domain requires an explicit URL. Google accounts are matched by
-verified email, and new accounts are created automatically.
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The callback URL defaults to
+`<NEXT_PUBLIC_APP_URL>/api/auth/google/callback`; set `GOOGLE_REDIRECT_URI` only when your proxy or custom domain
+requires an explicit URL. Google accounts are matched by verified email, and new accounts are created automatically.
 
 ## Abandoned carts and cron
 

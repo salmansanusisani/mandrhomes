@@ -8,6 +8,7 @@ import sharp from "sharp";
 export const MAX_PRODUCT_IMAGES = 8;
 export const MAX_PRODUCT_IMAGE_BYTES = 8 * 1024 * 1024;
 export const MAX_PRODUCT_IMAGE_TOTAL_BYTES = 28 * 1024 * 1024;
+const MAX_IMAGE_PIXELS = 40_000_000;
 
 export const UPLOAD_ROOT = process.env.UPLOAD_DIR
   ? path.resolve(process.env.UPLOAD_DIR)
@@ -54,7 +55,7 @@ export async function saveProductImages(files: File[]) {
       const buffer = Buffer.from(await file.arrayBuffer());
       let metadata;
       try {
-        metadata = await sharp(buffer, { failOn: "error" }).metadata();
+        metadata = await sharp(buffer, { failOn: "error", limitInputPixels: MAX_IMAGE_PIXELS }).metadata();
       } catch {
         throw new UploadError(`${file.name} could not be read as an image. Try JPG, PNG, WebP, AVIF or GIF.`);
       }
@@ -64,7 +65,7 @@ export async function saveProductImages(files: File[]) {
 
       const filename = `${Date.now()}-${randomBytes(6).toString("hex")}.webp`;
       const filePath = path.join(directory, filename);
-      await sharp(buffer, { failOn: "error" })
+      await sharp(buffer, { failOn: "error", limitInputPixels: MAX_IMAGE_PIXELS })
         .rotate()
         .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 84, effort: 4 })

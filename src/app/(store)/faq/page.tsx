@@ -21,7 +21,7 @@ const FAQS = [
   {
     question: "How long will my order take to arrive?",
     answer:
-      "Orders are dispatched within one business day. Lagos and Abuja deliveries usually arrive in 1–2 working days, and the rest of Nigeria in 3–5 working days.",
+      "Orders are dispatched within one business day. Abuja and Kano deliveries usually arrive in 1–2 working days, and the rest of Nigeria in 3–5 working days.",
   },
   {
     question: "What payment methods do you accept?",

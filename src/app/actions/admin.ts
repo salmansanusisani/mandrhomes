@@ -9,7 +9,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { categorySchema, fieldErrors, productSchema, settingsSchema } from "@/lib/validation";
 import { slugify } from "@/lib/utils";
-import { parseLines } from "@/lib/utils";
+import { isSafeImageUrl, parseLines } from "@/lib/utils";
 import { setOrderStatus, markOrderPaid } from "@/lib/orders";
 import { sendAbandonedCartReminders } from "@/lib/abandoned";
 import { sendOrderConfirmationEmail } from "@/lib/email";
@@ -72,7 +72,7 @@ export async function saveProductAction(_previous: ActionState, formData: FormDa
   if (!category) return { ok: false, message: "Choose a valid category.", errors: { categoryId: "Invalid category" } };
 
   const slug = await uniqueSlug(data.slug || data.name, data.id);
-  const images = parseLines(data.images).filter((url) => /^https?:\/\//.test(url) || url.startsWith("/")).slice(0, 8);
+  const images = parseLines(data.images).filter(isSafeImageUrl).slice(0, 8);
   const tags = data.tags
     ? data.tags.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 12)
     : [];

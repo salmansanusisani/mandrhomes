@@ -10,6 +10,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { checkoutSchema, fieldErrors } from "@/lib/validation";
 import { createOrderFromCart, markOrderPaid } from "@/lib/orders";
 import { initializePayment, paymentsAreMock } from "@/lib/paystack";
+import { setOrderAccessCookie } from "@/lib/order-access";
 import type { ActionState } from "@/lib/types";
 
 export async function placeOrderAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -81,6 +82,7 @@ export async function placeOrderAction(_previous: ActionState, formData: FormDat
     });
 
     authorizationUrl = payment.authorizationUrl;
+    await setOrderAccessCookie({ id: order.id, number: order.number });
     revalidatePath("/admin/orders");
     revalidatePath("/admin");
   } catch (error) {
@@ -100,6 +102,7 @@ export async function completeMockPaymentAction(formData: FormData) {
   const result = await markOrderPaid(reference, { amountMinor: null });
   if (!result.ok || !result.order) redirect("/cart?error=payment");
 
+  await setOrderAccessCookie({ id: result.order.id, number: result.order.number });
   await clearCartCookie();
   revalidatePath("/", "layout");
   redirect(`/checkout/success?order=${result.order.number}`);

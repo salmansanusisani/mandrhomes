@@ -66,7 +66,7 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
       <section className="rounded-2xl border border-sand bg-white p-5">
         <h2 className="text-sm font-semibold">Pricing, delivery &amp; tax</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Abuja delivery fee (₦)" name="abujaShippingFee" type="number" step="0.01" min="0" defaultValue={String(settings.abujaShippingFee / 100)} error={errors.abujaShippingFee} hint="Applies to FCT / Abuja addresses." />
+          <Field label="Abuja & Kano delivery fee (₦)" name="abujaShippingFee" type="number" step="0.01" min="0" defaultValue={String(settings.abujaShippingFee / 100)} error={errors.abujaShippingFee} hint="Applies to FCT / Abuja and Kano addresses." />
           <Field label="Other Nigeria fee (₦)" name="shippingFlat" type="number" step="0.01" min="0" defaultValue={String(settings.shippingFlat / 100)} error={errors.shippingFlat} hint="Applies outside Abuja." />
           <Field label="Free delivery over (₦)" name="freeShippingThreshold" type="number" step="0.01" min="0" defaultValue={String(settings.freeShippingThreshold / 100)} error={errors.freeShippingThreshold} hint="Set 0 to always charge delivery." />
           <Field label="Tax rate (%)" name="taxRate" type="number" step="0.01" min="0" max="100" defaultValue={String(settings.taxRate * 100)} error={errors.taxRate} hint="Added to the subtotal at checkout." />

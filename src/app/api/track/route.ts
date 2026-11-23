@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 
 const VISITOR_COOKIE = "shopwave_visitor";
 const VISITOR_MAX_AGE = 60 * 60 * 24 * 365;
@@ -10,9 +11,22 @@ const BOT_PATTERN = /bot|crawler|spider|preview|lighthouse|headless|pingdom|upti
 
 export async function POST(request: NextRequest) {
   try {
+    const forwarded = request.headers.get("x-forwarded-for");
+    const ip = (forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown").slice(0, 100);
+    const limit = rateLimit(`track:${ip}`, 120, 60_000);
+    if (!limit.success) {
+      return NextResponse.json({ ok: false, error: "Too many requests" }, { status: 429 });
+    }
+
     const body = (await request.json()) as { path?: unknown; referrer?: unknown };
     const path = typeof body.path === "string" ? body.path.slice(0, 500) : "";
-    if (!path.startsWith("/") || path.startsWith("/admin") || path.startsWith("/api")) {
+    if (
+      !path.startsWith("/") ||
+      path.startsWith("//") ||
+      path.includes("\\") ||
+      path.startsWith("/admin") ||
+      path.startsWith("/api")
+    ) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 
@@ -24,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     const store = await cookies();
     let sessionId = store.get(VISITOR_COOKIE)?.value;
-    if (!sessionId) {
+    if (!sessionId || sessionId.length > 100 || !/^[A-Za-z0-9_-]+$/.test(sessionId)) {
       sessionId = randomUUID();
       store.set(VISITOR_COOKIE, sessionId, {
         httpOnly: true,

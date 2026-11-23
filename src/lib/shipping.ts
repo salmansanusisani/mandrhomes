@@ -47,13 +47,21 @@ const ABUJA_ALIASES = new Set([
   "federal capital territory (abuja)",
 ]);
 
-export function isAbujaDelivery(state?: string | null) {
+const KANO_ALIASES = new Set(["kano", "kano state"]);
+
+export function isAbujaOrKanoDelivery(state?: string | null) {
   const normalized = (state ?? "")
     .toLowerCase()
     .trim()
     .replace(/[.,]/g, "")
     .replace(/\s+/g, " ");
-  return ABUJA_ALIASES.has(normalized) || normalized.includes("abuja") || normalized === "fct";
+  return (
+    ABUJA_ALIASES.has(normalized) ||
+    normalized.includes("abuja") ||
+    normalized === "fct" ||
+    KANO_ALIASES.has(normalized) ||
+    normalized.includes("kano")
+  );
 }
 
 export function deliveryFeeForState(
@@ -62,7 +70,7 @@ export function deliveryFeeForState(
   fees: { shippingFlat: number; abujaShippingFee: number },
 ) {
   if (subtotal <= 0) return 0;
-  return isAbujaDelivery(state) ? fees.abujaShippingFee : fees.shippingFlat;
+  return isAbujaOrKanoDelivery(state) ? fees.abujaShippingFee : fees.shippingFlat;
 }
 
 export function shippingForState(

@@ -1,14 +1,14 @@
 import "server-only";
+import { absoluteUrl } from "./utils";
 
 export const GOOGLE_STATE_COOKIE = "mr_google_state";
 export const GOOGLE_NEXT_COOKIE = "mr_google_next";
 export const GOOGLE_STATE_MAX_AGE = 60 * 10;
 
-export function googleConfig(requestUrl: string) {
+export function googleConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "";
-  const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI?.trim() || new URL("/api/auth/google/callback", requestUrl).toString();
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim() || absoluteUrl("/api/auth/google/callback");
   return {
     clientId,
     clientSecret,

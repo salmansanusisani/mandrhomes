@@ -52,10 +52,11 @@ export async function sendEmail({ to, subject, html, type, userId, orderId }: Se
     const transport = getTransporter();
     if (transport) {
       await transport.sendMail({
-        from: process.env.MAIL_FROM ?? "M&R Homes <no-reply@mandrhomes.com>",
+        from: process.env.MAIL_FROM ?? "M&R Homes <contact@mandrhomes.com>",
         to,
         subject,
         html,
+        replyTo: process.env.SUPPORT_EMAIL?.trim() || undefined,
       });
     } else {
       console.info(`[email:dev] "${subject}" -> ${to} (set SMTP_HOST to send for real)`);
@@ -254,6 +255,63 @@ export async function sendPasswordResetEmail(user: { id: string; email: string; 
     subject: `Reset your ${settings.storeName} password`,
     html: layout(settings, "Reset your password", body),
     type: EmailType.PASSWORD_RESET,
+    userId: user.id,
+  });
+}
+
+export async function sendAdminOrderEmail(order: OrderWithItems) {
+  const to = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
+  if (!to) return false;
+
+  const settings = await getSettings();
+  const rows = order.items
+    .map(
+      (item) => `<tr>
+        <td style="padding:8px 0;border-bottom:1px solid #eeeae1;color:#3f4a45;">${escapeHtml(item.name)} × ${item.quantity}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #eeeae1;text-align:right;color:#14201c;">${money(item.price * item.quantity, settings)}</td>
+      </tr>`,
+    )
+    .join("");
+
+  const body = `
+    ${paragraphs(`A new order has been paid and is ready to process.\n\nOrder ${order.number} — ${money(order.total, settings)}`)}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px;">${rows}</table>
+    <p style="margin:0 0 6px;color:#6b7570;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;">Customer</p>
+    <p style="margin:0 0 16px;line-height:1.6;color:#3f4a45;">
+      ${escapeHtml(order.customerName)}<br>
+      <a href="mailto:${escapeHtml(order.email)}" style="color:#0f5132;">${escapeHtml(order.email)}</a><br>
+      ${escapeHtml(order.phone ?? "")}
+    </p>
+    <h2 style="font-size:15px;margin:20px 0 8px;">Delivery address</h2>
+    <p style="margin:0 0 20px;line-height:1.6;color:#3f4a45;">${addressBlock(order.shippingAddress)}</p>
+    <p style="margin:24px 0;">${button(absoluteUrl(`/admin/orders/${order.id}`), "Open order in admin")}</p>
+  `;
+
+  return sendEmail({
+    to,
+    subject: `New paid order ${order.number} — ${money(order.total, settings)}`,
+    html: layout(settings, "New paid order", body, `${order.customerName} placed ${order.number}.`),
+    type: EmailType.ADMIN_NOTIFICATION,
+    orderId: order.id,
+  });
+}
+
+export async function sendTwoFactorCodeEmail(user: { id: string; email: string; name: string }, code: string) {
+  const settings = await getSettings();
+  const body = `
+    ${paragraphs(`Hi ${user.name},\n\nUse this code to finish signing in to ${settings.storeName}.`)}
+    <div style="margin:24px 0;padding:18px 20px;border-radius:12px;background:#f1f5f2;border:1px solid #dce5df;text-align:center;">
+      <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#6b7570;">Verification code</p>
+      <p style="margin:0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:0.22em;color:#0f3d2e;">${escapeHtml(code)}</p>
+    </div>
+    <p style="margin:0 0 14px;line-height:1.65;color:#3f4a45;">The code expires in 10 minutes and can only be used once.</p>
+    <p style="margin:0;font-size:12px;color:#8a938e;">If you did not try to sign in, change your password immediately.</p>
+  `;
+  return sendEmail({
+    to: user.email,
+    subject: `Your ${settings.storeName} verification code`,
+    html: layout(settings, "Your verification code", body, `Your ${settings.storeName} verification code is inside.`),
+    type: EmailType.TWO_FACTOR_CODE,
     userId: user.id,
   });
 }

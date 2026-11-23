@@ -9,6 +9,7 @@ export type SessionPayload = {
   email: string;
   name: string;
   role: "CUSTOMER" | "ADMIN";
+  sessionVersion?: number;
 };
 
 function secret() {
@@ -20,7 +21,12 @@ function secret() {
 }
 
 export async function signSessionToken(payload: SessionPayload) {
-  return new SignJWT({ email: payload.email, name: payload.name, role: payload.role })
+  return new SignJWT({
+    email: payload.email,
+    name: payload.name,
+    role: payload.role,
+    ...(payload.sessionVersion != null ? { ver: payload.sessionVersion } : {}),
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setIssuedAt()
@@ -38,7 +44,8 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     });
     if (!payload.sub || typeof payload.email !== "string" || typeof payload.name !== "string") return null;
     const role = payload.role === "ADMIN" ? "ADMIN" : "CUSTOMER";
-    return { sub: payload.sub, email: payload.email, name: payload.name, role };
+    const sessionVersion = typeof payload.ver === "number" && Number.isInteger(payload.ver) ? payload.ver : 0;
+    return { sub: payload.sub, email: payload.email, name: payload.name, role, sessionVersion };
   } catch {
     return null;
   }

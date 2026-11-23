@@ -23,9 +23,17 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   if (!payload) return null;
   const user = await prisma.user.findUnique({
     where: { id: payload.sub },
-    select: { id: true, email: true, name: true, phone: true, role: true, createdAt: true },
+    select: { id: true, email: true, name: true, phone: true, role: true, sessionVersion: true, createdAt: true },
   });
-  return user;
+  if (!user || user.sessionVersion !== payload.sessionVersion) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    phone: user.phone,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
 });
 
 export async function requireUser(nextPath = "/account") {
@@ -41,8 +49,20 @@ export async function requireAdmin() {
   return user;
 }
 
-export async function setSessionCookie(user: { id: string; email: string; name: string; role: "CUSTOMER" | "ADMIN" }) {
-  const token = await signSessionToken({ sub: user.id, email: user.email, name: user.name, role: user.role });
+export async function setSessionCookie(user: {
+  id: string;
+  email: string;
+  name: string;
+  role: "CUSTOMER" | "ADMIN";
+  sessionVersion?: number;
+}) {
+  const token = await signSessionToken({
+    sub: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    ...(user.sessionVersion != null ? { sessionVersion: user.sessionVersion } : {}),
+  });
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -74,6 +94,23 @@ export async function getClientIp() {
 }
 
 export function safeNextPath(value: FormDataEntryValue | string | null | undefined, fallback = "/account") {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return fallback;
-  return value;
+  if (typeof value !== "string") return fallback;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) return fallback;
+
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    return fallback;
+  }
+  if (decoded.startsWith("//") || decoded.includes("\\") || /[\r\n\t]/.test(decoded)) return fallback;
+
+  try {
+    const url = new URL(trimmed, "http://localhost");
+    if (url.origin !== "http://localhost" || !url.pathname.startsWith("/")) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }
