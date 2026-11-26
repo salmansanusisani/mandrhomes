@@ -5,3 +5,10 @@ export type ActionState = {
 } | null;
 
 export type CheckoutState = ActionState;
+
+export type CouponState = {
+  ok: boolean;
+  message?: string;
+  code?: string;
+  discount?: number;
+} | null;

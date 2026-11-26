@@ -70,7 +70,7 @@ export default async function EditProductPage({
           compareAtPrice: product.compareAtPrice,
           stock: product.stock,
           lowStockThreshold: product.lowStockThreshold,
-          brand: product.brand ?? "",
+          brand: product.brand ?? "M&R Object",
           tags: product.tags,
           images: product.images.map((image) => image.url),
           isActive: product.isActive,

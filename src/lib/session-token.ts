@@ -2,7 +2,7 @@ import { jwtVerify } from "jose/jwt/verify";
 import { SignJWT } from "jose/jwt/sign";
 
 export const SESSION_COOKIE = "shopwave_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
 export type SessionPayload = {
   sub: string;

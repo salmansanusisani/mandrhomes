@@ -185,11 +185,11 @@ export default async function ProductPage({ params }: { params: Params }) {
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
-        <div className="lg:sticky lg:top-32 lg:self-start">
+        <div className="min-w-0 lg:sticky lg:top-32 lg:self-start">
           <ProductGallery images={product.images} name={product.name} />
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/products?category=${product.category.slug}`} className="eyebrow hover:underline">
               {product.category.name}

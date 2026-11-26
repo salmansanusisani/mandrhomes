@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { ArrowRight, Leaf, ShieldCheck, Sparkles, Star, Truck } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { getHeroSlides } from "@/lib/hero";
 import { absoluteUrl, formatMoney } from "@/lib/utils";
 import { HeroSlideshow } from "@/components/store/hero-slideshow";
 import { ProductCard } from "@/components/store/product-card";
@@ -50,8 +51,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const [settings, categories, featured, newest, testimonials] = await Promise.all([
+  const [settings, heroSlides, categories, featured, newest, testimonials] = await Promise.all([
     getSettings(),
+    getHeroSlides(),
     prisma.category.findMany({
       orderBy: { sortOrder: "asc" },
       include: { _count: { select: { products: true } } },
@@ -80,7 +82,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <HeroSlideshow />
+      <HeroSlideshow slides={heroSlides} />
 
       <section className="container-page py-16 lg:py-20">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-5">

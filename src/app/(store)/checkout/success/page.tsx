@@ -89,6 +89,12 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
 
           <dl className="space-y-2 border-t border-sand px-6 py-5 text-sm">
             <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{formatMoney(order.subtotal, order.currency)}</dd></div>
+            {order.discount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>Coupon {order.couponCode ?? ""}</dt>
+                <dd>−{formatMoney(order.discount, order.currency)}</dd>
+              </div>
+            )}
             <div className="flex justify-between"><dt className="text-muted">Delivery</dt><dd>{order.shipping === 0 ? "Free" : formatMoney(order.shipping, order.currency)}</dd></div>
             {order.tax > 0 && <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd>{formatMoney(order.tax, order.currency)}</dd></div>}
             <div className="flex justify-between border-t border-sand pt-2 text-base font-bold"><dt>Total</dt><dd>{formatMoney(order.total, order.currency)}</dd></div>

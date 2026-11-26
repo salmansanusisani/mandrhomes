@@ -5,6 +5,8 @@ import { OrderStatus } from "@prisma/client";
 import { prisma } from "./db";
 import { getSettings } from "./settings";
 import { summarizeCart, type CartWithItems } from "./cart";
+import { validateCoupon } from "./coupons";
+import { shippingForState } from "./shipping";
 import { sendAdminOrderEmail, sendOrderConfirmationEmail, sendOrderStatusEmail } from "./email";
 
 
@@ -50,8 +52,9 @@ export async function createOrderFromCart(options: {
   cart: CartWithItems;
   customer: CheckoutCustomer;
   userId: string | null;
+  couponCode?: string | null;
 }) {
-  const { cart, customer, userId } = options;
+  const { cart, customer, userId, couponCode } = options;
   if (cart.items.length === 0) throw new Error("Your cart is empty.");
 
   for (const item of cart.items) {
@@ -63,6 +66,22 @@ export async function createOrderFromCart(options: {
 
   const settings = await getSettings();
   const summary = summarizeCart(cart, settings, customer.state);
+
+  let coupon: Awaited<ReturnType<typeof prisma.coupon.findUnique>> = null;
+  let discount = 0;
+  if (couponCode) {
+    const code = couponCode.trim().toUpperCase();
+    coupon = await prisma.coupon.findUnique({ where: { code } });
+    if (!coupon) throw new Error("That coupon code was not found.");
+    const result = validateCoupon(coupon, summary.subtotal);
+    if (!result.ok) throw new Error(result.reason);
+    discount = result.discount;
+  }
+
+  const discountedSubtotal = summary.subtotal - discount;
+  const shipping = shippingForState(customer.state, summary.subtotal, settings);
+  const tax = Math.round(discountedSubtotal * settings.taxRate);
+  const total = discountedSubtotal + shipping + tax;
   const reference = newPaymentReference();
   const shippingAddress = {
     fullName: customer.customerName,
@@ -88,9 +107,12 @@ export async function createOrderFromCart(options: {
       paymentStatus: "PENDING",
       paymentReference: reference,
       subtotal: summary.subtotal,
-      shipping: summary.shipping,
-      tax: summary.tax,
-      total: summary.total,
+      discount,
+      shipping,
+      tax,
+      total,
+      couponCode: coupon?.code ?? null,
+      couponId: coupon?.id ?? null,
       currency: settings.currency,
       shippingAddress,
       billingAddress: shippingAddress,
@@ -108,6 +130,24 @@ export async function createOrderFromCart(options: {
     },
     include: { items: true },
   });
+
+  if (coupon) {
+    if (coupon.maxUses === null) {
+      await prisma.coupon.update({
+        where: { id: coupon.id },
+        data: { usageCount: { increment: 1 } },
+      });
+    } else {
+      const claimed = await prisma.coupon.updateMany({
+        where: { id: coupon.id, usageCount: { lt: coupon.maxUses } },
+        data: { usageCount: { increment: 1 } },
+      });
+      if (claimed.count === 0) throw new Error("That coupon has just reached its usage limit.");
+    }
+    await prisma.couponUsage.create({
+      data: { couponId: coupon.id, orderId: order.id, userId },
+    });
+  }
 
   await prisma.cart.update({
     where: { id: cart.id },

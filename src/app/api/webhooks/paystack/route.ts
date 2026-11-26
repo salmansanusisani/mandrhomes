@@ -18,8 +18,9 @@ type PaystackEvent = {
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-paystack-signature");
+  const paystackSignature = request.headers.get("paystack-signature");
 
-  if (!verifyWebhookSignature(rawBody, signature)) {
+  if (!verifyWebhookSignature(rawBody, signature, paystackSignature)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 

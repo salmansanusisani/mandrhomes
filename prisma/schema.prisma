@@ -61,6 +61,11 @@ enum AddressType {
   BILLING
 }
 
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -87,6 +92,7 @@ model User {
   emailLogs     EmailLog[]
   subscriptions NewsletterSubscriber[]
   orderEvents   OrderEvent[]
+  couponUsages  CouponUsage[]
 }
 
 model Address {
@@ -243,9 +249,12 @@ model Order {
   paymentStatus    PaymentStatus @default(PENDING)
   paymentReference String?       @unique
   subtotal         Int
+  discount         Int           @default(0)
   shipping         Int           @default(0)
   tax              Int           @default(0)
   total            Int
+  couponCode       String?
+  couponId         String?
   currency         String        @default("NGN")
   shippingAddress  Json
   billingAddress   Json?
@@ -256,8 +265,10 @@ model Order {
 
   user   User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   cart   Cart?         @relation(fields: [cartId], references: [id], onDelete: SetNull)
+  coupon Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
   items  OrderItem[]
   events OrderEvent[]
+  couponUsages CouponUsage[]
 
   @@index([userId])
   @@index([status])
@@ -350,6 +361,62 @@ model PasswordResetToken {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+}
+
+model HeroSlide {
+  id             String   @id @default(cuid())
+  position       Int      @unique
+  image          String
+  alt            String
+  eyebrow        String
+  title          String
+  accent         String
+  copy           String
+  href           String
+  label          String
+  secondaryHref  String
+  secondaryLabel String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([isActive, position])
+}
+
+model Coupon {
+  id           String       @id @default(cuid())
+  code         String       @unique
+  description  String?
+  type         CouponType
+  value        Int
+  minSubtotal  Int          @default(0)
+  maxUses      Int?
+  usageCount   Int          @default(0)
+  startsAt     DateTime?
+  expiresAt    DateTime?
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  orders  Order[]
+  usages  CouponUsage[]
+
+  @@index([isActive, expiresAt])
+}
+
+model CouponUsage {
+  id        String   @id @default(cuid())
+  couponId  String
+  orderId   String   @unique
+  userId    String?
+  createdAt DateTime @default(now())
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([couponId])
   @@index([userId])
 }
 

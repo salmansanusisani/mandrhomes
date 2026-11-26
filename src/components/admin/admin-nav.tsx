@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BadgePercent,
   ExternalLink,
+  Images,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -28,6 +30,8 @@ const LINKS = [
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/categories", label: "Categories", icon: Tags },
+  { href: "/admin/coupons", label: "Coupons", icon: BadgePercent },
+  { href: "/admin/hero", label: "Hero slides", icon: Images },
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
   { href: "/admin/carts", label: "Abandoned carts", icon: MessageSquare },

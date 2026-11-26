@@ -75,7 +75,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
         }))}
         count={summary.count}
         subtotal={summary.subtotal}
-        tax={summary.tax}
+        taxRate={settings.taxRate}
         currency={settings.currency}
         isMock={paymentsAreMock()}
         shippingFlat={settings.shippingFlat}

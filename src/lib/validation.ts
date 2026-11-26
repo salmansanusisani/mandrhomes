@@ -165,6 +165,48 @@ export const settingsSchema = z.object({
   abandonedCartMaxReminders: z.coerce.number().int().min(1).max(10),
 });
 
+export const couponSchema = z.object({
+  code: z.string().trim().min(3, "Enter a coupon code").max(30).transform((value) => value.toUpperCase().replace(/\s+/g, "-")),
+  description: z.string().trim().max(200).optional().or(z.literal("")),
+  type: z.enum(["PERCENT", "FIXED"]),
+  value: z.coerce.number().int().positive("Enter a value greater than zero"),
+  minSubtotal: z.coerce.number().min(0).default(0),
+  maxUses: optionalNumber,
+  expiresAt: z.string().trim().optional().or(z.literal("")),
+  isActive: checkbox,
+});
+
+const heroImageHosts = new Set([
+  "images.unsplash.com",
+  "res.cloudinary.com",
+  "images.pexels.com",
+  "placehold.co",
+]);
+
+const heroImagePath = imagePath
+  .refine((value) => value.length > 0, "Choose an image")
+  .refine((value) => {
+    if (value.startsWith("/")) return true;
+    try {
+      return heroImageHosts.has(new URL(value).hostname);
+    } catch {
+      return false;
+    }
+  }, "Use a site path or an image from Unsplash, Cloudinary, Pexels or Placehold");
+
+export const heroSlideSchema = z.object({
+  image: heroImagePath,
+  alt: z.string().trim().min(2, "Enter alt text").max(200),
+  eyebrow: z.string().trim().max(100),
+  title: z.string().trim().min(2, "Enter a title").max(80),
+  accent: z.string().trim().max(80),
+  copy: z.string().trim().min(10, "Enter slide copy").max(300),
+  href: z.string().trim().max(300),
+  label: z.string().trim().max(60),
+  secondaryHref: z.string().trim().max(300),
+  secondaryLabel: z.string().trim().max(60),
+});
+
 export function fieldErrors(error: z.ZodError) {
   const errors: Record<string, string> = {};
   for (const issue of error.issues) {

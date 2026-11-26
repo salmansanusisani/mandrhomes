@@ -8,13 +8,12 @@ import sharp from "sharp";
 export const MAX_PRODUCT_IMAGES = 8;
 export const MAX_PRODUCT_IMAGE_BYTES = 8 * 1024 * 1024;
 export const MAX_PRODUCT_IMAGE_TOTAL_BYTES = 28 * 1024 * 1024;
+export const MAX_HERO_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 40_000_000;
 
 export const UPLOAD_ROOT = process.env.UPLOAD_DIR
   ? path.resolve(process.env.UPLOAD_DIR)
   : path.join(process.cwd(), "storage", "uploads");
-
-const PRODUCT_UPLOAD_ROOT = path.join(UPLOAD_ROOT, "products");
 
 export function resolveUploadPath(relativePath: string) {
   const filePath = path.resolve(UPLOAD_ROOT, relativePath);
@@ -24,20 +23,32 @@ export function resolveUploadPath(relativePath: string) {
 
 export class UploadError extends Error {}
 
-export async function saveProductImages(files: File[]) {
+type SaveImagesOptions = {
+  folder: string;
+  maxFiles: number;
+  maxFileBytes: number;
+  maxTotalBytes: number;
+  maxWidth: number;
+};
+
+async function saveImages(files: File[], options: SaveImagesOptions) {
   if (files.length === 0) throw new UploadError("Choose at least one image.");
-  if (files.length > MAX_PRODUCT_IMAGES) {
-    throw new UploadError(`You can upload up to ${MAX_PRODUCT_IMAGES} images at a time.`);
+  if (files.length > options.maxFiles) {
+    throw new UploadError(
+      options.maxFiles === 1
+        ? "Upload one image at a time."
+        : `You can upload up to ${options.maxFiles} images at a time.`,
+    );
   }
 
   const totalBytes = files.reduce((total, file) => total + file.size, 0);
-  if (totalBytes > MAX_PRODUCT_IMAGE_TOTAL_BYTES) {
+  if (totalBytes > options.maxTotalBytes) {
     throw new UploadError("Those images are too large together. Please upload fewer or smaller files.");
   }
 
   const now = new Date();
   const folder = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const directory = path.join(PRODUCT_UPLOAD_ROOT, folder);
+  const directory = path.join(UPLOAD_ROOT, options.folder, folder);
   const savedPaths: string[] = [];
   const urls: string[] = [];
 
@@ -45,7 +56,7 @@ export async function saveProductImages(files: File[]) {
     await mkdir(directory, { recursive: true });
 
     for (const file of files) {
-      if (file.size > MAX_PRODUCT_IMAGE_BYTES) {
+      if (file.size > options.maxFileBytes) {
         throw new UploadError(`${file.name} is larger than 8MB.`);
       }
       if (file.type && !file.type.startsWith("image/")) {
@@ -67,12 +78,12 @@ export async function saveProductImages(files: File[]) {
       const filePath = path.join(directory, filename);
       await sharp(buffer, { failOn: "error", limitInputPixels: MAX_IMAGE_PIXELS })
         .rotate()
-        .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+        .resize({ width: options.maxWidth, height: options.maxWidth, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 84, effort: 4 })
         .toFile(filePath);
 
       savedPaths.push(filePath);
-      urls.push(`/uploads/products/${folder}/${filename}`);
+      urls.push(`/uploads/${options.folder}/${folder}/${filename}`);
     }
   } catch (error) {
     await Promise.all(savedPaths.map((filePath) => unlink(filePath).catch(() => undefined)));
@@ -80,4 +91,24 @@ export async function saveProductImages(files: File[]) {
   }
 
   return urls;
+}
+
+export function saveProductImages(files: File[]) {
+  return saveImages(files, {
+    folder: "products",
+    maxFiles: MAX_PRODUCT_IMAGES,
+    maxFileBytes: MAX_PRODUCT_IMAGE_BYTES,
+    maxTotalBytes: MAX_PRODUCT_IMAGE_TOTAL_BYTES,
+    maxWidth: 1600,
+  });
+}
+
+export function saveHeroImages(files: File[]) {
+  return saveImages(files, {
+    folder: "hero",
+    maxFiles: 1,
+    maxFileBytes: MAX_HERO_IMAGE_BYTES,
+    maxTotalBytes: MAX_HERO_IMAGE_BYTES,
+    maxWidth: 2400,
+  });
 }

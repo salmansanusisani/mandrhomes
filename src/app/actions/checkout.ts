@@ -8,10 +8,29 @@ import { getSession, getClientIp } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { rateLimit } from "@/lib/rate-limit";
 import { checkoutSchema, fieldErrors } from "@/lib/validation";
+import { validateCoupon } from "@/lib/coupons";
 import { createOrderFromCart, markOrderPaid } from "@/lib/orders";
 import { initializePayment, paymentsAreMock } from "@/lib/paystack";
 import { setOrderAccessCookie } from "@/lib/order-access";
-import type { ActionState } from "@/lib/types";
+import type { ActionState, CouponState } from "@/lib/types";
+
+export async function applyCouponAction(_previous: CouponState, formData: FormData): Promise<CouponState> {
+  const code = String(formData.get("couponCode") ?? "").trim().toUpperCase();
+  if (!code) return { ok: false, message: "Enter a coupon code." };
+
+  const cart = await getCart();
+  if (!cart || cart.items.length === 0) return { ok: false, message: "Add an item to your cart first." };
+
+  const settings = await getSettings();
+  const summary = summarizeCart(cart, settings);
+  const coupon = await prisma.coupon.findUnique({ where: { code } });
+  if (!coupon) return { ok: false, message: "That coupon code was not found." };
+
+  const result = validateCoupon(coupon, summary.subtotal);
+  if (!result.ok) return { ok: false, message: result.reason };
+
+  return { ok: true, code: coupon.code, discount: result.discount, message: "Coupon applied." };
+}
 
 export async function placeOrderAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const ip = await getClientIp();
@@ -61,6 +80,7 @@ export async function placeOrderAction(_previous: ActionState, formData: FormDat
       cart,
       customer: parsed.data,
       userId: session?.id ?? null,
+      couponCode: String(formData.get("couponCode") ?? "").trim() || null,
     });
 
     const payment = await initializePayment({

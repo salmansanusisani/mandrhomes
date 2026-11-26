@@ -127,7 +127,7 @@ export function LoginForm({ next = "/account", googleEnabled = false }: { next?:
       </div>
       <PasswordInput id="login-password" name="password" placeholder="Your password" autoComplete="current-password" error={errors.password} minLength={1} />
       <div className="flex items-center justify-between text-xs">
-        <span className="text-muted">Secure sign-in</span>
+        <span className="text-muted">Secure sign-in · stays signed in for 30 days</span>
         <Link href="/forgot-password" className="font-semibold text-brand hover:underline">Forgot password?</Link>
       </div>
       <SubmitButton label="Sign in" pendingLabel="Signing in…" />

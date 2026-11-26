@@ -4,11 +4,11 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Lock, Loader2, ShieldCheck, Truck } from "lucide-react";
-import { placeOrderAction } from "@/app/actions/checkout";
+import { AlertCircle, ArrowRight, Lock, Loader2, ShieldCheck, Tag, Truck } from "lucide-react";
+import { applyCouponAction, placeOrderAction } from "@/app/actions/checkout";
 import { NIGERIAN_STATES, shippingForState } from "@/lib/shipping";
 import { formatMoney } from "@/lib/utils";
-import type { CheckoutState } from "@/lib/types";
+import type { CheckoutState, CouponState } from "@/lib/types";
 
 type Defaults = {
   customerName: string;
@@ -36,7 +36,7 @@ type Props = {
   items: CartLine[];
   count: number;
   subtotal: number;
-  tax: number;
+  taxRate: number;
   currency: string;
   isMock: boolean;
   shippingFlat: number;
@@ -74,7 +74,7 @@ export function CheckoutExperience({
   items,
   count,
   subtotal,
-  tax,
+  taxRate,
   currency,
   isMock,
   shippingFlat,
@@ -82,6 +82,7 @@ export function CheckoutExperience({
   freeShippingThreshold,
 }: Props) {
   const [state, action] = useActionState<CheckoutState, FormData>(placeOrderAction, null);
+  const [couponState, couponAction] = useActionState<CouponState, FormData>(applyCouponAction, null);
   const errors = state?.errors ?? {};
   const [deliveryState, setDeliveryState] = useState(defaults.state);
   const shipping = shippingForState(deliveryState, subtotal, {
@@ -89,7 +90,9 @@ export function CheckoutExperience({
     abujaShippingFee,
     freeShippingThreshold,
   });
-  const total = subtotal + shipping + tax;
+  const discount = couponState?.ok ? couponState.discount ?? 0 : 0;
+  const tax = Math.round((subtotal - discount) * taxRate);
+  const total = subtotal - discount + shipping + tax;
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
   const qualifiesForFreeShipping =
     subtotal > 0 && freeShippingThreshold > 0 && subtotal >= freeShippingThreshold;
@@ -101,7 +104,34 @@ export function CheckoutExperience({
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_400px]">
-      <form action={action} className="space-y-7">
+      <div className="space-y-7">
+        <form action={couponAction} className="rounded-2xl border border-sand bg-white p-5">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Tag className="h-4 w-4 text-brand" /> Have a coupon?
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input
+              name="couponCode"
+              defaultValue={couponState?.code ?? ""}
+              placeholder="Enter coupon code"
+              className="input min-w-[200px] flex-1 uppercase"
+              aria-label="Coupon code"
+            />
+            <button type="submit" className="btn-outline h-11 px-5">Apply</button>
+          </div>
+          {couponState?.message && (
+            <p className={`mt-2 text-xs ${couponState.ok ? "text-emerald-700" : "text-rose-600"}`}>
+              {couponState.ok && discount > 0
+                ? `${couponState.message} — ${formatMoney(discount, currency)} off`
+                : couponState.message}
+            </p>
+          )}
+        </form>
+
+        <form action={action} className="space-y-7">
+          {couponState?.ok && couponState.code && (
+            <input type="hidden" name="couponCode" value={couponState.code} />
+          )}
         {state?.message && !state.ok && (
           <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -185,7 +215,8 @@ export function CheckoutExperience({
         )}
 
         <SubmitButton amount={formatMoney(total, currency)} />
-      </form>
+        </form>
+      </div>
 
       <aside className="lg:sticky lg:top-32 lg:self-start">
         <div className="card overflow-hidden">
@@ -217,6 +248,12 @@ export function CheckoutExperience({
           <div className="border-t border-sand px-5 py-4">
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{formatMoney(subtotal, currency)}</dd></div>
+              {discount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <dt>Coupon {couponState?.code ?? ""}</dt>
+                  <dd>−{formatMoney(discount, currency)}</dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted">Delivery{deliveryState ? ` to ${deliveryState}` : ""}</dt>
                 <dd>{qualifiesForFreeShipping ? "Free" : formatMoney(shipping, currency)}</dd>

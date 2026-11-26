@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { categorySchema, fieldErrors, productSchema, settingsSchema } from "@/lib/validation";
+import { categorySchema, couponSchema, fieldErrors, heroSlideSchema, productSchema, settingsSchema } from "@/lib/validation";
 import { slugify } from "@/lib/utils";
 import { isSafeImageUrl, parseLines } from "@/lib/utils";
 import { setOrderStatus, markOrderPaid } from "@/lib/orders";
@@ -100,7 +100,7 @@ export async function saveProductAction(_previous: ActionState, formData: FormDa
     compareAtPrice: data.compareAtPrice != null ? Math.round(data.compareAtPrice * 100) : null,
     stock: data.stock,
     lowStockThreshold: data.lowStockThreshold,
-    brand: data.brand || null,
+    brand: data.brand || "M&R Object",
     tags,
     isActive: data.isActive,
     isFeatured: data.isFeatured,
@@ -383,4 +383,117 @@ export async function updateSettingsAction(_previous: ActionState, formData: For
   revalidatePath("/", "layout");
   revalidatePath("/admin/settings");
   return { ok: true, message: "Settings saved." };
+}
+
+export async function saveHeroSlidesAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  await ensureAdmin();
+
+  const keys = [
+    "image",
+    "alt",
+    "eyebrow",
+    "title",
+    "accent",
+    "copy",
+    "href",
+    "label",
+    "secondaryHref",
+    "secondaryLabel",
+  ] as const;
+
+  const parsedSlides = [1, 2, 3].map((position) => {
+    const raw: Record<string, string> = {};
+    for (const key of keys) raw[key] = String(formData.get(`slide-${position}-${key}`) ?? "");
+    return { position, result: heroSlideSchema.safeParse(raw) };
+  });
+
+  const errors: Record<string, string> = {};
+  for (const entry of parsedSlides) {
+    if (!entry.result.success) {
+      for (const [key, message] of Object.entries(fieldErrors(entry.result.error))) {
+        errors[`slide-${entry.position}-${key}`] = message;
+      }
+    }
+  }
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, message: "Please check the hero slides.", errors };
+  }
+
+  await prisma.$transaction(
+    parsedSlides.map((entry) => {
+      const data = entry.result.success ? entry.result.data : null;
+      if (!data) throw new Error("Invalid hero slide");
+      return prisma.heroSlide.upsert({
+        where: { position: entry.position },
+        update: { ...data, isActive: true },
+        create: { position: entry.position, ...data, isActive: true },
+      });
+    }),
+  );
+
+  revalidatePath("/");
+  revalidatePath("/admin/hero");
+  return { ok: true, message: "Hero slides saved." };
+}
+
+export async function createCouponAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  await ensureAdmin();
+
+  const parsed = couponSchema.safeParse({
+    code: formData.get("code") ?? "",
+    description: formData.get("description") ?? "",
+    type: formData.get("type"),
+    value: formData.get("value"),
+    minSubtotal: formData.get("minSubtotal") ?? 0,
+    maxUses: formData.get("maxUses") ?? "",
+    expiresAt: formData.get("expiresAt") ?? "",
+    isActive: formData.get("isActive"),
+  });
+
+  if (!parsed.success) return { ok: false, message: "Please check the coupon details.", errors: fieldErrors(parsed.error) };
+
+  const data = parsed.data;
+  if (data.type === "PERCENT" && data.value > 100) {
+    return { ok: false, message: "Percentage discount cannot exceed 100%.", errors: { value: "Maximum is 100" } };
+  }
+  if (data.maxUses !== undefined && data.maxUses !== null && data.maxUses < 1) {
+    return { ok: false, message: "Maximum uses must be at least 1.", errors: { maxUses: "Minimum is 1" } };
+  }
+
+  let expiresAt: Date | null = null;
+  if (data.expiresAt) {
+    expiresAt = new Date(data.expiresAt);
+    if (Number.isNaN(expiresAt.getTime())) {
+      return { ok: false, message: "Enter a valid expiry date.", errors: { expiresAt: "Invalid date" } };
+    }
+  }
+
+  const existing = await prisma.coupon.findUnique({ where: { code: data.code }, select: { id: true } });
+  if (existing) return { ok: false, message: "That coupon code already exists.", errors: { code: "Already in use" } };
+
+  await prisma.coupon.create({
+    data: {
+      code: data.code,
+      description: data.description || null,
+      type: data.type,
+      value: data.type === "FIXED" ? Math.round(data.value * 100) : Math.round(data.value),
+      minSubtotal: Math.round((data.minSubtotal ?? 0) * 100),
+      maxUses: data.maxUses ?? null,
+      expiresAt,
+      isActive: data.isActive,
+    },
+  });
+
+  revalidatePath("/admin/coupons");
+  return { ok: true, message: `Coupon ${data.code} created.` };
+}
+
+export async function toggleCouponAction(formData: FormData) {
+  await ensureAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  const coupon = await prisma.coupon.findUnique({ where: { id }, select: { isActive: true } });
+  if (!coupon) return;
+  await prisma.coupon.update({ where: { id }, data: { isActive: !coupon.isActive } });
+  revalidatePath("/admin/coupons");
 }

@@ -19,8 +19,8 @@ export function BuyBox({
 
   return (
     <div className="mt-7 space-y-3">
-      <div className="flex items-center gap-3">
-        <div className="inline-flex items-center rounded-full border border-sand-strong bg-white">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="order-2 inline-flex shrink-0 items-center rounded-full border border-sand-strong bg-white sm:order-1">
           <button
             type="button"
             onClick={() => setQuantity((value) => Math.max(1, value - 1))}
@@ -41,8 +41,13 @@ export function BuyBox({
             <Plus className="h-4 w-4" />
           </button>
         </div>
-        <AddToCartButton productId={productId} stock={stock} quantity={quantity} className="h-11 flex-1" />
-        <WishlistButton productId={productId} initialSaved={saved} className="h-11 w-11" />
+        <AddToCartButton
+          productId={productId}
+          stock={stock}
+          quantity={quantity}
+          className="order-1 h-11 w-full min-w-0 sm:order-2 sm:w-auto sm:flex-1"
+        />
+        <WishlistButton productId={productId} initialSaved={saved} className="order-3 h-11 w-11 shrink-0" />
       </div>
       <p className="text-xs text-muted">
         {stock > 0

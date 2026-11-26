@@ -103,6 +103,18 @@ export async function getOrCreateCart(): Promise<CartWithItems> {
     }
   }
 
+  if (session) {
+    const customerCart = await prisma.cart.findFirst({
+      where: { userId: session.id, status: "ACTIVE" },
+      orderBy: { updatedAt: "desc" },
+      include: { items: { include: { product: { include: { images: true } } }, orderBy: { createdAt: "asc" } } },
+    });
+    if (customerCart) {
+      await setCartCookie(customerCart.token);
+      return customerCart;
+    }
+  }
+
   const cart = await prisma.cart.create({
     data: {
       token: randomUUID(),

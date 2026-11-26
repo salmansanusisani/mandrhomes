@@ -98,7 +98,7 @@ export function ProductForm({
             </select>
             {errors.categoryId && <p className="mt-1 text-xs text-rose-600">{errors.categoryId}</p>}
           </div>
-          <Field label="Brand" name="brand" defaultValue={product?.brand} error={errors.brand} placeholder="Aurora" />
+          <Field label="Brand" name="brand" defaultValue={product?.brand ?? "M&R Object"} error={errors.brand} placeholder="M&R Object" hint="Defaults to M&R Object." />
           <div className="sm:col-span-2">
             <Field label="Short description" name="shortDescription" defaultValue={product?.shortDescription} error={errors.shortDescription} required placeholder="One clear sentence shown in listings." maxLength={240} />
           </div>

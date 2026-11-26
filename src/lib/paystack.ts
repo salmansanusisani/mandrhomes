@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { absoluteUrl } from "./utils";
 
 const API_BASE = "https://api.paystack.co";
+const WEBHOOK_TOLERANCE_SECONDS = 300;
 
 function secretKey() {
   return process.env.PAYSTACK_SECRET_KEY ?? "";
@@ -121,12 +122,54 @@ export async function verifyPayment(reference: string): Promise<VerifyPaymentRes
   };
 }
 
-export function verifyWebhookSignature(rawBody: string, signature: string | null) {
+function signatureMatches(expected: Buffer, received: string) {
+  if (!/^[0-9a-f]{128}$/.test(received)) return false;
+  const receivedBuffer = Buffer.from(received, "hex");
+  if (expected.length !== receivedBuffer.length) return false;
+  return timingSafeEqual(expected, receivedBuffer);
+}
+
+function verifyPaystackSignature(rawBody: string, header: string | null, now: number) {
+  const secret = process.env.PAYSTACK_WEBHOOK_SECRET ?? "";
+  if (!secret || !header) return false;
+
+  let timestamp: number | null = null;
+  const signatures: string[] = [];
+  for (const part of header.split(",")) {
+    const separator = part.indexOf("=");
+    if (separator === -1) continue;
+    const key = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (key === "t") {
+      if (timestamp !== null || !/^[0-9]+$/.test(value)) return false;
+      timestamp = Number(value);
+    } else if (key === "v1") {
+      const colon = value.indexOf(":");
+      if (colon !== -1) signatures.push(value.slice(colon + 1));
+    }
+  }
+
+  if (timestamp === null || signatures.length === 0) return false;
+  if (Math.abs(now - timestamp) > WEBHOOK_TOLERANCE_SECONDS) return false;
+
+  const expected = createHmac("sha512", secret)
+    .update(`${timestamp}.`)
+    .update(Buffer.from(rawBody, "utf8"))
+    .digest();
+  return signatures.some((signature) => signatureMatches(expected, signature));
+}
+
+export function verifyWebhookSignature(
+  rawBody: string,
+  signature: string | null,
+  paystackSignature: string | null,
+  now = Math.floor(Date.now() / 1000),
+) {
   const key = secretKey();
-  if (!key || !signature) return false;
-  const expected = createHmac("sha512", key).update(rawBody).digest("hex");
-  const expectedBuffer = Buffer.from(expected, "utf8");
-  const signatureBuffer = Buffer.from(signature, "utf8");
-  if (expectedBuffer.length !== signatureBuffer.length) return false;
-  return timingSafeEqual(expectedBuffer, signatureBuffer);
+  const body = Buffer.from(rawBody, "utf8");
+  if (key && signature) {
+    const expected = createHmac("sha512", key).update(body).digest();
+    if (signatureMatches(expected, signature)) return true;
+  }
+  return verifyPaystackSignature(rawBody, paystackSignature, now);
 }
