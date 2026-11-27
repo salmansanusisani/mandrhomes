@@ -5,6 +5,64 @@ export function jsonLdString(value: unknown) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
+export function productMerchantPolicy(settings: StoreSettings) {
+  const amount = (value: number) => ({
+    "@type": "MonetaryAmount",
+    value: value / 100,
+    currency: settings.currency,
+  });
+
+  const deliveryTime = (transitMin: number, transitMax: number) => ({
+    "@type": "ShippingDeliveryTime",
+    handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 1, unitCode: "DAY" },
+    transitTime: {
+      "@type": "QuantitativeValue",
+      minValue: transitMin,
+      maxValue: transitMax,
+      unitCode: "DAY",
+    },
+  });
+
+  return {
+    shippingDetails: [
+      {
+        "@type": "OfferShippingDetails",
+        shippingDestination: {
+          "@type": "DefinedRegion",
+          addressCountry: "NG",
+          addressRegion: "Federal Capital Territory",
+        },
+        shippingRate: amount(settings.abujaShippingFee),
+        deliveryTime: deliveryTime(1, 2),
+      },
+      {
+        "@type": "OfferShippingDetails",
+        shippingDestination: {
+          "@type": "DefinedRegion",
+          addressCountry: "NG",
+          addressRegion: "Kano",
+        },
+        shippingRate: amount(settings.abujaShippingFee),
+        deliveryTime: deliveryTime(1, 2),
+      },
+      {
+        "@type": "OfferShippingDetails",
+        shippingDestination: { "@type": "DefinedRegion", addressCountry: "NG" },
+        shippingRate: amount(settings.shippingFlat),
+        deliveryTime: deliveryTime(3, 5),
+      },
+    ],
+    hasMerchantReturnPolicy: {
+      "@type": "MerchantReturnPolicy",
+      applicableCountry: "NG",
+      returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+      merchantReturnDays: 14,
+      returnMethod: "https://schema.org/ReturnByMail",
+      merchantReturnLink: absoluteUrl("/shipping-returns"),
+    },
+  };
+}
+
 export function siteJsonLd(settings: StoreSettings) {
   const siteUrl = absoluteUrl();
   const organizationId = `${siteUrl}/#organization`;

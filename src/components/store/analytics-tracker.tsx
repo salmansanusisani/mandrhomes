@@ -1,14 +1,32 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { CONSENT_ACCEPTED, CONSENT_EVENT, CONSENT_STORAGE_KEY, type ConsentChoice } from "@/lib/consent";
+import { readConsent } from "@/lib/consent-client";
 
 export function AnalyticsTracker() {
   const pathname = usePathname();
   const lastSent = useRef<string>("");
+  const [consent, setConsent] = useState<ConsentChoice | null>(null);
+
+  useEffect(() => {
+    const update = () => setConsent(readConsent());
+    update();
+    window.addEventListener(CONSENT_EVENT, update);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CONSENT_STORAGE_KEY) update();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(CONSENT_EVENT, update);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   useEffect(() => {
     if (!pathname) return;
+    if (consent !== CONSENT_ACCEPTED) return;
     if (pathname.startsWith("/admin") || pathname.startsWith("/api")) return;
     if (lastSent.current === pathname) return;
     lastSent.current = pathname;
@@ -29,7 +47,7 @@ export function AnalyticsTracker() {
       body,
       keepalive: true,
     }).catch(() => undefined);
-  }, [pathname]);
+  }, [consent, pathname]);
 
   return null;
 }

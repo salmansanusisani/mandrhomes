@@ -48,9 +48,9 @@ export default async function PrivacyPage() {
           <section>
             <h2 className="mb-2 text-lg font-semibold text-ink">4. Cookies and analytics</h2>
             <p>
-              We use essential cookies to keep you signed in and to remember your cart. We also use a first-party analytics
-              cookie to understand which pages are popular. You can clear cookies at any time in your browser; essential
-              cookies are required for the cart and checkout to work.
+              We use essential cookies to keep you signed in and to remember your cart. We only set the first-party
+              analytics cookie if you accept analytics in the cookie banner. You can change your choice at any time with
+              the “Cookie settings” link in the footer. Essential cookies are required for the cart and checkout to work.
             </p>
           </section>
 

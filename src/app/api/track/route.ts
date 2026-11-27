@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { CONSENT_ACCEPTED, CONSENT_COOKIE } from "@/lib/consent";
 import { rateLimit } from "@/lib/rate-limit";
 
 const VISITOR_COOKIE = "shopwave_visitor";
@@ -11,6 +12,9 @@ const BOT_PATTERN = /bot|crawler|spider|preview|lighthouse|headless|pingdom|upti
 
 export async function POST(request: NextRequest) {
   try {
+    const consent = request.cookies.get(CONSENT_COOKIE)?.value;
+    if (consent !== CONSENT_ACCEPTED) return NextResponse.json({ ok: true, skipped: true }, { status: 202 });
+
     const forwarded = request.headers.get("x-forwarded-for");
     const ip = (forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown").slice(0, 100);
     const limit = rateLimit(`track:${ip}`, 120, 60_000);

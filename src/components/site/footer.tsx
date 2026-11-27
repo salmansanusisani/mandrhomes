@@ -5,6 +5,7 @@ import { getSettings } from "@/lib/settings";
 import { brandCategories } from "@/lib/brand";
 import { Logo } from "@/components/site/logo";
 import { NewsletterForm } from "@/components/store/newsletter-form";
+import { CookieSettingsButton } from "@/components/site/cookie-settings-button";
 
 export async function SiteFooter() {
   const settings = await getSettings();
@@ -68,6 +69,7 @@ export async function SiteFooter() {
             <li><Link href="/faq" className="text-cream/60 transition hover:text-white">FAQ</Link></li>
             <li><Link href="/account/orders" className="text-cream/60 transition hover:text-white">Track your order</Link></li>
             <li><Link href="/privacy" className="text-cream/60 transition hover:text-white">Privacy policy</Link></li>
+            <li><CookieSettingsButton className="text-cream/60 transition hover:text-white" /></li>
             <li><Link href="/terms" className="text-cream/60 transition hover:text-white">Terms of service</Link></li>
           </ul>
         </div>

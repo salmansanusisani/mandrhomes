@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { absoluteUrl, formatDate, formatMoney } from "@/lib/utils";
-import { jsonLdString } from "@/lib/seo";
+import { jsonLdString, productMerchantPolicy } from "@/lib/seo";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { BuyBox } from "@/components/store/buy-box";
 import { ProductCard } from "@/components/store/product-card";
@@ -156,7 +156,28 @@ export default async function ProductPage({ params }: { params: Params }) {
     brand: { "@type": "Brand", name: product.brand ?? settings.storeName },
     category: product.category.name,
     ...(reviewCount > 0
-      ? { aggregateRating: { "@type": "AggregateRating", ratingValue: rating.toFixed(1), reviewCount } }
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(rating.toFixed(1)),
+            reviewCount,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: product.reviews.map((review) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: review.user.name },
+            datePublished: review.createdAt.toISOString().slice(0, 10),
+            ...(review.title ? { name: review.title } : {}),
+            reviewBody: review.body,
+            reviewRating: {
+              "@type": "Rating",
+              ratingValue: review.rating,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          })),
+        }
       : {}),
     offers: {
       "@type": "Offer",
@@ -166,6 +187,7 @@ export default async function ProductPage({ params }: { params: Params }) {
       availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@type": "Organization", name: settings.storeName, url: absoluteUrl("/") },
+      ...productMerchantPolicy(settings),
     },
   };
 
